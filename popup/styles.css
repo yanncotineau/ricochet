@@ -182,6 +182,7 @@ body {
 }
 
 .info {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -194,11 +195,41 @@ body {
   font-size: 9px;
   font-weight: 700;
   font-style: italic;
-  cursor: help;
+  cursor: default;
 }
 .info:focus {
   outline: none;
   border-color: var(--violet);
+}
+
+.info::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: 130%;
+  right: 0;
+  width: 170px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 500;
+  font-style: normal;
+  line-height: 1.4;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(3px);
+  transition: opacity 0.12s ease, transform 0.12s ease, visibility 0.12s;
+  pointer-events: none;
+  z-index: 5;
+}
+.info:hover::after,
+.info:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
 }
 
 .corner-grid {
@@ -376,5 +407,26 @@ body {
 }
 .gh:hover {
   background: var(--panel-2);
+  transform: translateY(-1px);
+}
+
+/* Buy me a coffee */
+.coffee {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 9px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #f6b93b, #e6702f);
+  color: #2a1400;
+  text-decoration: none;
+  font-size: 12.5px;
+  font-weight: 700;
+  transition: filter 0.15s ease, transform 0.08s ease;
+}
+.coffee:hover {
+  filter: brightness(1.07);
   transform: translateY(-1px);
 }
