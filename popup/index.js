@@ -2,7 +2,14 @@
 (function () {
   var DEFAULTS = globalThis.RICOCHET_DEFAULT_CONFIG;
   var FAVS = globalThis.RICOCHET_FAVICONS || {};
+  var POSITIONS = ["top-left", "top-right", "bottom-left", "bottom-right"];
   var config = Object.assign({}, DEFAULTS);
+
+  // Engine order/enabled state is only committed to storage when the
+  // drawer's Save button is pressed. These hold the working copy while the
+  // drawer is open.
+  var draftOrder = [];
+  var draftDisabled = [];
 
   var SHORTCUTS = [
     "Off",
@@ -16,11 +23,18 @@
     "Alt+Shift+Q"
   ];
 
-  var enabledEl = document.getElementById("enabled");
+  var powerEl = document.getElementById("power");
+  var powerTitleEl = document.getElementById("powerTitle");
   var newtabEl = document.getElementById("newtab");
   var nearbyEl = document.getElementById("nearby");
   var cornerEl = document.getElementById("corner");
   var shortcutEl = document.getElementById("shortcut");
+  var enginesSummaryEl = document.getElementById("enginesSummary");
+  var openEnginesBtn = document.getElementById("openEngines");
+  var viewStackEl = document.getElementById("viewStack");
+  var drawerEl = document.getElementById("drawer");
+  var drawerBackBtn = document.getElementById("drawerBack");
+  var drawerSaveBtn = document.getElementById("drawerSave");
   var enginesEl = document.getElementById("engines");
   var dragEl = null;
 
@@ -58,18 +72,35 @@
   }
 
   function isOff(id) {
-    return (config.disabledEngines || []).indexOf(id) !== -1;
+    return draftDisabled.indexOf(id) !== -1;
   }
 
+  // --- power + basic toggles ---
+
   function renderControls() {
-    enabledEl.checked = !!config.enabled;
+    powerEl.classList.toggle("on", !!config.enabled);
+    powerEl.setAttribute("aria-pressed", config.enabled ? "true" : "false");
+    powerTitleEl.textContent = "Ricochet is " + (config.enabled ? "on" : "off");
     newtabEl.checked = !!config.openInNewTab;
     nearbyEl.checked = !!config.revealNearby;
-    cornerEl.querySelectorAll(".corner").forEach(function (btn) {
-      btn.classList.toggle("active", btn.dataset.pos === config.position);
-    });
+    renderSegmented();
     shortcutEl.value =
       SHORTCUTS.indexOf(config.shortcut) !== -1 ? config.shortcut : "Off";
+    renderEnginesSummary();
+  }
+
+  function renderSegmented() {
+    cornerEl.querySelectorAll(".segment").forEach(function (btn) {
+      btn.classList.toggle("active", btn.dataset.pos === config.position);
+    });
+    var thumb = cornerEl.querySelector(".segmented-thumb");
+    var active =
+      cornerEl.querySelector('.segment[data-pos="' + config.position + '"]') ||
+      cornerEl.querySelector(".segment");
+    if (thumb && active) {
+      thumb.style.width = active.offsetWidth + "px";
+      thumb.style.transform = "translateX(" + active.offsetLeft + "px)";
+    }
   }
 
   function renderShortcutOptions() {
@@ -81,9 +112,42 @@
     });
   }
 
+  function renderEnginesSummary() {
+    var enabled = RicochetCore.orderEngines(config).filter(function (e) {
+      return (config.disabledEngines || []).indexOf(e.id) === -1;
+    });
+    var names = enabled
+      .slice(0, 3)
+      .map(function (e) {
+        return e.name;
+      })
+      .join(", ");
+    var extra = enabled.length > 3 ? " + more" : "";
+    enginesSummaryEl.textContent = enabled.length
+      ? enabled.length + " on - " + names + extra
+      : "None enabled";
+  }
+
+  // --- drawer + engine list (draft state, committed on Save) ---
+
+  function openDrawer() {
+    draftOrder = RicochetCore.orderEngines(config).map(function (e) {
+      return e.id;
+    });
+    draftDisabled = (config.disabledEngines || []).slice();
+    renderEngines();
+    viewStackEl.classList.add("drawer-open");
+    drawerEl.setAttribute("aria-hidden", "false");
+  }
+
+  function closeDrawer() {
+    viewStackEl.classList.remove("drawer-open");
+    drawerEl.setAttribute("aria-hidden", "true");
+  }
+
   function renderEngines() {
     enginesEl.textContent = "";
-    RicochetCore.orderEngines(config).forEach(function (engine) {
+    RicochetCore.orderEngines({ order: draftOrder }).forEach(function (engine) {
       var off = isOff(engine.id);
       var row = document.createElement("div");
       row.className = "eng" + (off ? " off" : "");
@@ -127,22 +191,22 @@
 
   function toggleEngine(id, on) {
     var set = {};
-    (config.disabledEngines || []).forEach(function (x) {
+    draftDisabled.forEach(function (x) {
       set[x] = true;
     });
     if (on) delete set[id];
     else set[id] = true;
-    save({ disabledEngines: Object.keys(set) });
+    draftDisabled = Object.keys(set);
     var row = enginesEl.querySelector('.eng[data-id="' + id + '"]');
     if (row) row.classList.toggle("off", !on);
   }
 
-  function saveOrderFromDom() {
+  function draftOrderFromDom() {
     var ids = [];
     enginesEl.querySelectorAll(".eng").forEach(function (r) {
       ids.push(r.dataset.id);
     });
-    save({ order: ids });
+    draftOrder = ids;
   }
 
   function afterElement(y) {
@@ -186,12 +250,13 @@
     if (!dragEl) return;
     dragEl.classList.remove("dragging");
     dragEl = null;
-    saveOrderFromDom();
+    draftOrderFromDom();
   });
 
   // --- wiring ---
-  enabledEl.addEventListener("change", function () {
-    save({ enabled: enabledEl.checked });
+  powerEl.addEventListener("click", function () {
+    save({ enabled: !config.enabled });
+    renderControls();
   });
   newtabEl.addEventListener("change", function () {
     save({ openInNewTab: newtabEl.checked });
@@ -200,19 +265,27 @@
     save({ revealNearby: nearbyEl.checked });
   });
   cornerEl.addEventListener("click", function (e) {
-    var btn = e.target.closest(".corner");
+    var btn = e.target.closest(".segment");
     if (!btn) return;
     save({ position: btn.dataset.pos });
-    renderControls();
+    renderSegmented();
   });
   shortcutEl.addEventListener("change", function () {
     save({ shortcut: shortcutEl.value });
   });
+  openEnginesBtn.addEventListener("click", openDrawer);
+  drawerBackBtn.addEventListener("click", closeDrawer);
+  drawerSaveBtn.addEventListener("click", function () {
+    save({ order: draftOrder, disabledEngines: draftDisabled });
+    renderEnginesSummary();
+    closeDrawer();
+  });
+
+  window.addEventListener("resize", renderSegmented);
 
   renderShortcutOptions();
   chrome.storage.sync.get(DEFAULTS, function (res) {
     config = Object.assign({}, DEFAULTS, res || {});
     renderControls();
-    renderEngines();
   });
 })();
