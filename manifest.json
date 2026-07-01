@@ -96,7 +96,6 @@
         "*://*.yandex.eu/*",
         "*://www.ecosia.org/*",
         "*://search.brave.com/*",
-        "*://www.startpage.com/*",
         "*://www.qwant.com/*"
       ],
       "js": ["favicons.js", "lake.js", "engines.js", "core.js", "index.js"],

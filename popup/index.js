@@ -5,12 +5,6 @@
   var POSITIONS = ["top-left", "top-right", "bottom-left", "bottom-right"];
   var config = Object.assign({}, DEFAULTS);
 
-  // Engine order/enabled state is only committed to storage when the
-  // drawer's Save button is pressed. These hold the working copy while the
-  // drawer is open.
-  var draftOrder = [];
-  var draftDisabled = [];
-
   var SHORTCUTS = [
     "Off",
     "Alt+Shift+S",
@@ -26,15 +20,22 @@
   var powerEl = document.getElementById("power");
   var powerTitleEl = document.getElementById("powerTitle");
   var newtabEl = document.getElementById("newtab");
-  var nearbyEl = document.getElementById("nearby");
+  var visibilityEl = document.getElementById("visibility");
+  var closeableEl = document.getElementById("closeable");
+  var rowPositionEl = document.getElementById("rowPosition");
+  var rowNewtabEl = document.getElementById("rowNewtab");
+  var rowCloseableEl = document.getElementById("rowCloseable");
+  var rowVisibilityEl = document.getElementById("rowVisibility");
+  var rowShortcutEl = document.getElementById("rowShortcut");
   var cornerEl = document.getElementById("corner");
   var shortcutEl = document.getElementById("shortcut");
   var enginesSummaryEl = document.getElementById("enginesSummary");
+  var enginesCountTagEl = document.getElementById("enginesCountTag");
+  var drawerCountTagEl = document.getElementById("drawerCountTag");
   var openEnginesBtn = document.getElementById("openEngines");
   var viewStackEl = document.getElementById("viewStack");
   var drawerEl = document.getElementById("drawer");
   var drawerBackBtn = document.getElementById("drawerBack");
-  var drawerSaveBtn = document.getElementById("drawerSave");
   var enginesEl = document.getElementById("engines");
   var dragEl = null;
 
@@ -72,7 +73,7 @@
   }
 
   function isOff(id) {
-    return draftDisabled.indexOf(id) !== -1;
+    return (config.disabledEngines || []).indexOf(id) !== -1;
   }
 
   // --- power + basic toggles ---
@@ -82,8 +83,13 @@
     powerEl.setAttribute("aria-pressed", config.enabled ? "true" : "false");
     powerTitleEl.textContent = "Ricochet is " + (config.enabled ? "on" : "off");
     newtabEl.checked = !!config.openInNewTab;
-    nearbyEl.checked = !!config.revealNearby;
+    visibilityEl.value =
+      ["hidden", "nearby", "always"].indexOf(config.visibility) !== -1
+        ? config.visibility
+        : "nearby";
+    closeableEl.checked = !!config.closeable;
     renderSegmented();
+    updateFabLock();
     shortcutEl.value =
       SHORTCUTS.indexOf(config.shortcut) !== -1 ? config.shortcut : "Off";
     renderEnginesSummary();
@@ -101,6 +107,30 @@
       thumb.style.width = active.offsetWidth + "px";
       thumb.style.transform = "translateX(" + active.offsetLeft + "px)";
     }
+  }
+
+  function updateFabLock() {
+    var off = !config.enabled;
+    var fabHidden = config.visibility === "hidden";
+    var subLocked = off || fabHidden;
+
+    // Whole panel is locked while the extension is off.
+    openEnginesBtn.classList.toggle("locked", off);
+    openEnginesBtn.disabled = off;
+    rowShortcutEl.classList.toggle("locked", off);
+    shortcutEl.disabled = off;
+    rowVisibilityEl.classList.toggle("locked", off);
+    visibilityEl.disabled = off;
+
+    // These three are also locked when the button is hidden entirely.
+    [rowPositionEl, rowNewtabEl, rowCloseableEl].forEach(function (row) {
+      if (row) row.classList.toggle("locked", subLocked);
+    });
+    newtabEl.disabled = subLocked;
+    closeableEl.disabled = subLocked;
+    cornerEl.querySelectorAll(".segment").forEach(function (btn) {
+      btn.disabled = subLocked;
+    });
   }
 
   function renderShortcutOptions() {
@@ -122,19 +152,16 @@
         return e.name;
       })
       .join(", ");
-    var extra = enabled.length > 3 ? " + more" : "";
-    enginesSummaryEl.textContent = enabled.length
-      ? enabled.length + " on - " + names + extra
-      : "None enabled";
+    var extra = enabled.length > 3 ? ", ..." : "";
+    enginesSummaryEl.textContent = enabled.length ? names + extra : "None enabled";
+    var count = enabled.length ? String(enabled.length) : "";
+    enginesCountTagEl.textContent = count;
+    drawerCountTagEl.textContent = count;
   }
 
-  // --- drawer + engine list (draft state, committed on Save) ---
+  // --- drawer + engine list (changes apply instantly) ---
 
   function openDrawer() {
-    draftOrder = RicochetCore.orderEngines(config).map(function (e) {
-      return e.id;
-    });
-    draftDisabled = (config.disabledEngines || []).slice();
     renderEngines();
     viewStackEl.classList.add("drawer-open");
     drawerEl.setAttribute("aria-hidden", "false");
@@ -147,7 +174,7 @@
 
   function renderEngines() {
     enginesEl.textContent = "";
-    RicochetCore.orderEngines({ order: draftOrder }).forEach(function (engine) {
+    RicochetCore.orderEngines(config).forEach(function (engine) {
       var off = isOff(engine.id);
       var row = document.createElement("div");
       row.className = "eng" + (off ? " off" : "");
@@ -191,22 +218,24 @@
 
   function toggleEngine(id, on) {
     var set = {};
-    draftDisabled.forEach(function (x) {
+    (config.disabledEngines || []).forEach(function (x) {
       set[x] = true;
     });
     if (on) delete set[id];
     else set[id] = true;
-    draftDisabled = Object.keys(set);
+    save({ disabledEngines: Object.keys(set) });
+    renderEnginesSummary();
     var row = enginesEl.querySelector('.eng[data-id="' + id + '"]');
     if (row) row.classList.toggle("off", !on);
   }
 
-  function draftOrderFromDom() {
+  function saveOrderFromDom() {
     var ids = [];
     enginesEl.querySelectorAll(".eng").forEach(function (r) {
       ids.push(r.dataset.id);
     });
-    draftOrder = ids;
+    save({ order: ids });
+    renderEnginesSummary();
   }
 
   function afterElement(y) {
@@ -250,7 +279,7 @@
     if (!dragEl) return;
     dragEl.classList.remove("dragging");
     dragEl = null;
-    draftOrderFromDom();
+    saveOrderFromDom();
   });
 
   // --- wiring ---
@@ -261,8 +290,12 @@
   newtabEl.addEventListener("change", function () {
     save({ openInNewTab: newtabEl.checked });
   });
-  nearbyEl.addEventListener("change", function () {
-    save({ revealNearby: nearbyEl.checked });
+  visibilityEl.addEventListener("change", function () {
+    save({ visibility: visibilityEl.value });
+    updateFabLock();
+  });
+  closeableEl.addEventListener("change", function () {
+    save({ closeable: closeableEl.checked });
   });
   cornerEl.addEventListener("click", function (e) {
     var btn = e.target.closest(".segment");
@@ -273,13 +306,11 @@
   shortcutEl.addEventListener("change", function () {
     save({ shortcut: shortcutEl.value });
   });
-  openEnginesBtn.addEventListener("click", openDrawer);
-  drawerBackBtn.addEventListener("click", closeDrawer);
-  drawerSaveBtn.addEventListener("click", function () {
-    save({ order: draftOrder, disabledEngines: draftDisabled });
-    renderEnginesSummary();
-    closeDrawer();
+  openEnginesBtn.addEventListener("click", function (e) {
+    if (e.target.closest(".info")) return;
+    openDrawer();
   });
+  drawerBackBtn.addEventListener("click", closeDrawer);
 
   window.addEventListener("resize", renderSegmented);
 

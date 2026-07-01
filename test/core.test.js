@@ -34,9 +34,9 @@ assert.strictEqual(yandex.url, "https://yandex.com/images/search?text=lake");
 assert.strictEqual(yandex.usedFallback, false);
 
 // An engine without the current tab falls back to web.
-const startpage = C.buildTargetUrl(byId("startpage"), "images", "x");
-assert.strictEqual(startpage.url, "https://www.startpage.com/sp/search?query=x");
-assert.strictEqual(startpage.usedFallback, true);
+const yandexNews = C.buildTargetUrl(byId("yandex"), "news", "x");
+assert.strictEqual(yandexNews.url, "https://yandex.com/search/?text=x");
+assert.strictEqual(yandexNews.usedFallback, true);
 
 // Ordering and targets.
 assert.deepStrictEqual(
@@ -45,7 +45,7 @@ assert.deepStrictEqual(
     .map((e) => e.id),
   ["yandex", "bing"]
 );
-const targets = C.resolveTargets(google, config);
+const targets = C.resolveTargets(google, Object.assign({}, config, { disabledEngines: [] }));
 assert.ok(!targets.some((e) => e.id === "google"));
 assert.strictEqual(targets.length, engines.length - 1);
 

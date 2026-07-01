@@ -29,19 +29,19 @@
     enabled: true,
     position: "top-left", // top-left | top-right | bottom-left | bottom-right
     openInNewTab: false,
-    revealNearby: false, // only show the button when the cursor is near its corner
+    visibility: "nearby", // hidden | nearby | always
+    closeable: true, // show a close button to dismiss the button until you return
     order: [
       "google",
+      "yandex",
       "bing",
       "duckduckgo",
-      "yandex",
       "brave",
       "ecosia",
       "qwant",
-      "yahoo",
-      "startpage"
+      "yahoo"
     ], // order engines appear in the menu
-    disabledEngines: [], // engine ids the user turned off entirely
+    disabledEngines: ["bing", "duckduckgo", "brave", "ecosia", "qwant", "yahoo"], // engine ids the user turned off entirely
     shortcut: "Alt+Shift+S" // quick-switch to the first target; "Off" disables
   };
 
@@ -215,17 +215,6 @@
         images: "https://www.qwant.com/?q={q}&t=images",
         videos: "https://www.qwant.com/?q={q}&t=videos",
         news: "https://www.qwant.com/?q={q}&t=news"
-      }
-    },
-    {
-      id: "startpage",
-      name: "Startpage",
-      color: "#6573FF",
-      hostRegex: "^(www\\.)?startpage\\.com$",
-      queryParam: "query",
-      verticals: [],
-      build: {
-        web: "https://www.startpage.com/sp/search?query={q}"
       }
     }
   ];

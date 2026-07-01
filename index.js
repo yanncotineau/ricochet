@@ -23,6 +23,7 @@
   var lastHref = location.href;
   var lastSignature = "";
   var outsideHandler = null;
+  var dismissed = false;
 
   // Monochrome version of the app mark (tints with currentColor).
   var MARK_SVG =
@@ -45,6 +46,7 @@
     "font-family:'Avenir Next','Segoe UI',system-ui,-apple-system,sans-serif;}",
     ".rc.rc-proximity{opacity:0;pointer-events:none;transition:opacity .2s ease;}",
     ".rc.rc-proximity.rc-near{opacity:1;pointer-events:auto;}",
+    ".rc.rc-dismissed{opacity:0;pointer-events:none;transition:opacity .2s ease;}",
     /* shared tile */
     ".rc-knob{width:36px;height:36px;border-radius:11px;display:inline-flex;",
     "align-items:center;justify-content:center;position:relative;border:none;",
@@ -57,10 +59,20 @@
     ".rc-brand{background:linear-gradient(135deg,#7B6CF6,#A93CEC);color:#fff;}",
     ".rc-brand .rc-mark{display:flex;}",
     ".rc-solo{background:#fff;border:1px solid rgba(20,16,40,.12);}",
-    ".rc-count{position:absolute;top:-5px;right:-5px;min-width:16px;height:16px;",
+    ".rc-count{position:absolute;bottom:-5px;right:-5px;min-width:16px;height:16px;",
     "padding:0 4px;border-radius:9px;background:#fff;color:#6a3cc0;font-size:10px;",
     "font-weight:800;display:flex;align-items:center;justify-content:center;",
     "box-shadow:0 2px 6px rgba(20,16,40,.3);}",
+    /* dismiss button, revealed on hover */
+    ".rc-close{position:absolute;top:-7px;right:-7px;width:17px;height:17px;",
+    "border-radius:50%;border:none;padding:0;cursor:pointer;background:#fff;",
+    "color:#4a3a6e;z-index:3;align-items:center;justify-content:center;",
+    "opacity:0;transform:scale(.6);pointer-events:none;",
+    "transition:opacity .13s ease,transform .13s ease;",
+    "box-shadow:0 2px 7px rgba(20,16,40,.4);}",
+    ".rc:hover .rc-close,.rc:focus-within .rc-close{opacity:1;transform:scale(1);",
+    "pointer-events:auto;}",
+    ".rc-close:hover{color:#111;background:#f0eefb;}",
     ".rc-fav{display:inline-flex;align-items:center;justify-content:center;}",
     ".rc-fav-img{display:block;border-radius:5px;}",
     ".rc-badge{display:inline-flex;align-items:center;justify-content:center;",
@@ -79,11 +91,6 @@
     "box-shadow:0 16px 40px rgba(20,16,40,.5);border:1px solid rgba(255,255,255,.12);",
     "background-image:linear-gradient(180deg,rgba(22,17,46,.5),rgba(22,17,46,.86)),",
     'url("' + LAKE + '");background-size:cover;background-position:center;}',
-    ".rc-title{font-size:11px;font-weight:600;letter-spacing:.02em;",
-    "color:rgba(255,255,255,.72);padding:5px 9px 8px;display:flex;",
-    "align-items:center;gap:7px;}",
-    ".rc-title .rc-tmark{display:flex;color:#fff;opacity:.9;}",
-    ".rc-title b{color:#fff;font-weight:700;}",
     ".rc-row{display:flex;align-items:center;gap:10px;padding:7px 9px;",
     "border-radius:9px;text-decoration:none;color:#fff;font-size:13px;",
     "font-weight:500;transition:background .12s ease;}",
@@ -189,23 +196,6 @@
     card.className = "rc-card";
     card.setAttribute("role", "menu");
 
-    var title = document.createElement("div");
-    title.className = "rc-title";
-    var tmark = document.createElement("span");
-    tmark.className = "rc-tmark";
-    tmark.innerHTML =
-      '<svg viewBox="0 0 128 128" width="13" height="13" aria-hidden="true">' +
-      '<g fill="none" stroke="currentColor" stroke-width="13" ' +
-      'stroke-linecap="round" stroke-linejoin="round">' +
-      '<line x1="36" y1="34" x2="62" y2="82"/>' +
-      '<polyline points="62,82 92,48"/>' +
-      '<polyline points="76,48 93,47 92,64"/></g></svg>';
-    title.appendChild(tmark);
-    var titleText = document.createElement("span");
-    titleText.innerHTML = "Ricochet your <b>" + verticalLabel(current.vertical) + "</b> search";
-    title.appendChild(titleText);
-    card.appendChild(title);
-
     current.targets.forEach(function (target) {
       var a = document.createElement("a");
       a.className = "rc-row";
@@ -236,6 +226,35 @@
     });
 
     return wrap;
+  }
+
+  function buildCloseButton() {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "rc-close";
+    b.title = "Hide until you come back";
+    b.setAttribute("aria-label", "Hide Ricochet until you return");
+    b.innerHTML =
+      '<svg viewBox="0 0 24 24" width="10" height="10" aria-hidden="true">' +
+      '<path fill="none" stroke="currentColor" stroke-width="3.2" ' +
+      'stroke-linecap="round" d="M5 5l14 14M19 5L5 19"/></svg>';
+    b.addEventListener("click", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      dismiss();
+    });
+    return b;
+  }
+
+  function dismiss() {
+    dismissed = true;
+    if (!rootEl) return;
+    rootEl.classList.remove("rc-open");
+    if (visibilityMode() === "nearby") {
+      rootEl.classList.remove("rc-near");
+    } else {
+      rootEl.classList.add("rc-dismissed");
+    }
   }
 
   function ensureHost() {
@@ -300,12 +319,19 @@
     return { engine: engine, query: query, vertical: vertical, targets: targets };
   }
 
+  function visibilityMode() {
+    var m = config && config.visibility;
+    if (m === "hidden" || m === "always" || m === "nearby") return m;
+    return "nearby";
+  }
+
   function signatureOf(current) {
     if (!current) return "none";
     return [
       config.position,
       config.openInNewTab ? "1" : "0",
-      config.revealNearby ? "p1" : "p0",
+      visibilityMode(),
+      config.closeable ? "c1" : "c0",
       current.engine.id,
       current.vertical,
       current.query,
@@ -318,7 +344,7 @@
   }
 
   function render() {
-    if (!config || !config.enabled) {
+    if (!config || !config.enabled || visibilityMode() === "hidden") {
       removeHost();
       lastSignature = "";
       return;
@@ -342,6 +368,7 @@
     var prox = proximityActive();
     rootEl.classList.toggle("rc-proximity", prox);
     if (!prox) rootEl.classList.remove("rc-near");
+    rootEl.classList.toggle("rc-dismissed", !prox && dismissed);
 
     if (current.targets.length === 1) {
       rootEl.appendChild(buildSolo(current.targets[0], current));
@@ -350,6 +377,7 @@
       rootEl.appendChild(buildCluster(current));
       attachOutside();
     }
+    if (config.closeable) rootEl.appendChild(buildCloseButton());
   }
 
   function goPrimary() {
@@ -405,7 +433,7 @@
   // Proximity reveal: keep the widget hidden until the cursor is near its
   // corner. Disabled on touch / hover-less devices so it can't get stuck.
   function proximityActive() {
-    if (!config || !config.revealNearby) return false;
+    if (visibilityMode() !== "nearby") return false;
     try {
       return !window.matchMedia("(hover: none)").matches;
     } catch (e) {
@@ -437,8 +465,9 @@
       rootEl.matches(":hover") ||
       rootEl.classList.contains("rc-open");
     if (near) {
-      rootEl.classList.add("rc-near");
+      if (!dismissed) rootEl.classList.add("rc-near");
     } else {
+      dismissed = false;
       rootEl.classList.remove("rc-near");
       rootEl.classList.remove("rc-open");
     }

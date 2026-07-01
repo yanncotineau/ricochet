@@ -1,46 +1,18 @@
 # Ricochet
 
-Send your current search to another engine, same query, same tab, in one click.
+Sometimes you just want to perform a search on a different search engine but it's annoying to go do it manually.
+**Ricochet** lets you send your current search to another engine, same query, same tab, in one click.
 
-![Ricochet](icons/icon128.png)
+![Ricochet](assets/cover.png)
 
 ## Features
 
-- Floating button on search results pages that re-runs your query on another engine.
-- Preserves the tab (web, images, videos, news) when the target supports it.
-- Shows a favicon directly when one engine is enabled, or a small menu when several are.
-- Drag to reorder engines and toggle them on or off from the popup.
-- Optional keyboard shortcut to jump to your top engine.
-- Optional "reveal only when nearby" mode so the button stays out of the way.
-- One permission (`storage`). No tracking, no network calls.
+- One click re-runs your query on another engine, in the same tab, keeping the current section (web, images, videos, news) whenever the target has it.
+- Shows a favicon when a single engine is enabled, or a compact menu when several are.
+- Manage engines from the popup: drag to reorder, toggle on or off.
 
-## Built-in engines
+The floating button bends to your habits: pin it to any corner, keep it always visible, reveal it only when your cursor is nearby, or hide it entirely and rely on the keyboard shortcut. An optional close button tucks it away when it's in the way; it comes back on the next reload or hover. Searches can also open in a new tab.
 
-Google, Bing, Yahoo, DuckDuckGo, Yandex, Ecosia, Brave, Qwant, Startpage.
+## Supported engines
 
-## Install
-
-No build step, load it directly.
-
-**Chrome, Edge, Brave, Opera, Vivaldi**
-1. Open `chrome://extensions`.
-2. Enable Developer mode.
-3. Click "Load unpacked" and select this folder.
-
-**Firefox**
-1. Open `about:debugging#/runtime/this-firefox`.
-2. Click "Load Temporary Add-on" and pick `manifest.json`.
-
-## Project layout
-
-- `engines.js` - built-in engine catalog (host detection, query param, tab rules, URL templates).
-- `core.js` - pure logic (no DOM, no browser APIs), covered by `test/core.test.js`.
-- `index.js` - content script, renders the floating button.
-- `popup/` - the only settings UI.
-- `favicons.js`, `lake.js` - generated assets inlined as data URIs.
-
-Run tests with `node test/core.test.js`.
-
-## License
-
-Personal project by [yanncotineau](https://github.com/yanncotineau).
+Google, Bing, Yahoo, DuckDuckGo, Yandex, Ecosia, Brave, Qwant.
